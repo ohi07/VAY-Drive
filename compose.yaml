@@ -1,0 +1,61 @@
+services:
+  drive:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8000"
+    environment:
+      DRIVE_PASSWORD: ${DRIVE_PASSWORD:?Run scripts/init_env.py first}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Missing MinIO access key}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Missing MinIO secret key}
+      MAX_FILE_MIB: ${MAX_FILE_MIB:-256}
+      CAPACITY_MIB: ${CAPACITY_MIB:-5120}
+      SECURE_COOKIE: ${SECURE_COOKIE:-0}
+    volumes:
+      - catalog:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 10
+      start_period: 20s
+  minio:
+    build:
+      context: .
+      dockerfile: docker/minio.Dockerfile
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?Missing MinIO access key}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?Missing MinIO secret key}
+    volumes:
+      - objects:/data
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/9000
+          printf 'GET /minio/health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+          read -r status <&3
+          [[ "$$status" == *" 200 "* ]]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+volumes:
+  catalog:
+  objects:
