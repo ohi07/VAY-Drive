@@ -611,3 +611,61 @@ dialog .buttons {
     padding: 24px;
   }
 }
+#crumbs,
+.member {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+#crumbs {
+  flex-wrap: wrap;
+}
+#crumbs:not(:empty) {
+  margin-bottom: 12px;
+}
+#crumbs button {
+  color: #345ed6;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.member {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+#members {
+  max-height: 180px;
+  overflow: auto;
+}
+#memberError:not(:empty) {
+  color: #b03037;
+  margin-block: 12px;
+}
+#identity {
+  max-width: 200px;
+  overflow-wrap: anywhere;
+}
+.filename small,
+.folder small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 760px) {
+  #manage,
+  #changePassword {
+    font-size: 0;
+    gap: 0;
+    padding: 10px;
+  }
+  header {
+    gap: 0;
+  }
+  #accounts {
+    width: 95%;
+  }
+}

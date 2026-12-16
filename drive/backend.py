@@ -10,10 +10,11 @@ from urllib3 import PoolManager, Timeout
 @dataclass(frozen=True)
 class Settings:
     password: str
-    db_path: Path
+    database_url: str
     capacity: int = 5 * 1024**3
     max_file: int = 256 * 1024**2
     secure_cookie: bool = False
+    legacy_path: Path | None = None
 
     def __post_init__(self):
         if len(self.password) < 16 or min(self.capacity, self.max_file) < 1:
@@ -25,10 +26,11 @@ class Settings:
     def load(cls):
         return cls(
             os.environ["DRIVE_PASSWORD"],
-            Path(os.getenv("DRIVE_DB", "/data/drive.sqlite3")),
+            os.environ["DATABASE_URL"],
             int(os.getenv("CAPACITY_MIB", "5120")) * 1024**2,
             int(os.getenv("MAX_FILE_MIB", "256")) * 1024**2,
             os.getenv("SECURE_COOKIE", "0") == "1",
+            Path(os.getenv("DRIVE_DB", "/data/drive.sqlite3")),
         )
 
 

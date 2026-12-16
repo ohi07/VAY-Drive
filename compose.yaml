@@ -5,6 +5,7 @@ services:
     ports:
       - "127.0.0.1:8080:8000"
     environment:
+      DATABASE_URL: postgresql://drive:${POSTGRES_PASSWORD:?Run scripts/init_env.py --upgrade}@postgres:5432/drive
       DRIVE_PASSWORD: ${DRIVE_PASSWORD:?Run scripts/init_env.py first}
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Missing MinIO access key}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Missing MinIO secret key}
@@ -14,6 +15,8 @@ services:
     volumes:
       - catalog:/data
     depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
       minio:
@@ -47,6 +50,20 @@ services:
       interval: 4s
       timeout: 3s
       retries: 20
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: drive
+      POSTGRES_DB: drive
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Missing PostgreSQL password}
+    volumes:
+      - metadata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "drive", "-d", "drive"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
   redis:
     image: redis:7.4-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
@@ -59,3 +76,4 @@ services:
 volumes:
   catalog:
   objects:
+  metadata:

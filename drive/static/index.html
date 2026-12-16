@@ -14,8 +14,16 @@
       <form id="login">
         <div class="brand"><img src="/static/logo.svg" alt="" />VAY Drive</div>
         <h1>Unlock your drive</h1>
-        <p>Enter the password for this server.</p>
-        <label for="password">Drive password</label>
+        <p>Sign in to access your files.</p>
+        <label
+          >Username<input
+            id="username"
+            required
+            autocomplete="username"
+            maxlength="32"
+            value="owner"
+        /></label>
+        <label for="password">Password</label>
         <input
           id="password"
           type="password"
@@ -55,11 +63,28 @@
           <button id="refresh" title="Refresh" aria-label="Refresh">
             <i data-icon="refresh"></i>
           </button>
-          <span class="owner"><i data-icon="user"></i>Owner</span>
+          <button
+            id="manage"
+            hidden
+            title="Manage accounts"
+            aria-label="Manage accounts"
+          >
+            <i data-icon="user"></i>Accounts
+          </button>
+          <button
+            id="changePassword"
+            hidden
+            title="Change password"
+            aria-label="Change password"
+          >
+            <i data-icon="user"></i>Password
+          </button>
+          <span class="owner" id="identity"></span>
         </header>
         <div class="content">
+          <div id="crumbs" aria-label="Folder path"></div>
           <div class="heading">
-            <button id="back" aria-label="Back to My drive" hidden>
+            <button id="back" aria-label="Up one folder" hidden>
               <i data-icon="back"></i>
             </button>
             <h1 id="title">My drive</h1>
@@ -111,6 +136,67 @@
           <button type="button" id="cancel">Cancel</button
           ><button class="primary" id="confirm">Save</button>
         </div>
+      </form>
+    </dialog>
+    <dialog id="credentials" aria-labelledby="credentialsTitle">
+      <h2 id="credentialsTitle">Change password</h2>
+      <p>All your sessions will be signed out.</p>
+      <form id="updatePassword">
+        <label
+          >Current password<input
+            type="password"
+            required
+            id="current"
+            autocomplete="current-password"
+        /></label>
+        <label
+          >New password<input
+            type="password"
+            required
+            minlength="12"
+            maxlength="256"
+            id="replacement"
+            autocomplete="new-password"
+            placeholder="At least 12 characters"
+        /></label>
+        <p id="passwordError" role="alert"></p>
+        <div class="buttons">
+          <button type="button" id="cancelPassword">Cancel</button
+          ><button class="primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="accounts" aria-labelledby="membersTitle">
+      <div class="subheading">
+        <h2 id="membersTitle">Manage accounts</h2>
+        <button id="closeAccounts">Done</button>
+      </div>
+      <p>
+        Each member gets a separate drive. Disabling access keeps their files.
+      </p>
+      <div id="members"></div>
+      <form id="invite" autocomplete="off">
+        <label
+          >Username<input
+            required
+            id="memberName"
+            placeholder="e.g. sam"
+            maxlength="32"
+            minlength="3"
+            autocomplete="off"
+        /></label>
+        <label
+          >Member password<input
+            required
+            type="password"
+            placeholder="At least 12 characters"
+            minlength="12"
+            maxlength="256"
+            id="memberPass"
+            autocomplete="new-password"
+        /></label>
+        <div id="memberError" role="alert"></div>
+        <button class="primary" id="addMember">Create account</button>
       </form>
     </dialog>
     <div id="drop" hidden>Drop to upload</div>

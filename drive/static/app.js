@@ -78,6 +78,11 @@ function lock() {
   view = "home";
   folder = null;
   $("modal").close();
+  $("credentials").close();
+  $("accounts").close();
+  $("invite").reset();
+  $("members").replaceChildren();
+  $("crumbs").replaceChildren();
   $("shell").hidden = true;
   $("gate").hidden = false;
   $("list").replaceChildren();
@@ -89,6 +94,7 @@ function lock() {
 }
 async function api(path, method = "GET", data) {
   const headers = { "X-VAY-Drive": "1" };
+  if (state && path !== "login") headers["X-VAY-User"] = state.username;
   let body;
   if (data instanceof File) body = data;
   else if (data) {
@@ -99,7 +105,7 @@ async function api(path, method = "GET", data) {
   if (res.status === 204) return;
   const value = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && path !== "login") lock();
+    if (res.status === 401 && path !== "login" && path !== "password") lock();
     throw new Error(
       typeof value.detail === "string"
         ? value.detail
@@ -131,6 +137,23 @@ function navigate(page, id = null) {
   $("query").value = "";
   render();
 }
+let byId = new Map();
+function ancestry(key) {
+  const result = [];
+  while (byId.has(key)) {
+    const item = byId.get(key);
+    result.unshift(item);
+    key = item.parent;
+  }
+  return result;
+}
+function locationName(key) {
+  return (
+    ancestry(key)
+      .map((x) => x.name)
+      .join(" / ") || names.home
+  );
+}
 function fileRow(f) {
   const row = node("div", "row");
   const download = () => {
@@ -149,8 +172,8 @@ function fileRow(f) {
           ? "sheet"
           : "";
   const text = node("span", "", f.name);
-  const parent = state.folders.find((item) => item.id === f.folder);
-  const subtitle = node("small", "", parent?.name || names.home);
+
+  const subtitle = node("small", "", locationName(f.folder));
   subtitle.append(node("span", "mobile-size", " · " + bytes(f.size)));
   text.append(subtitle);
   name.title = f.name;
@@ -196,26 +219,57 @@ function folderCard(f) {
     (item) => item.folder === f.id && !item.trashed,
   ).length;
   const label = node("span", "", f.name);
-  label.append(node("small", "", count + (count === 1 ? " file" : " files")));
+  const children = state.folders.filter((x) => x.parent === f.id).length;
+  const path = $("query").value.trim() ? locationName(f.parent) : "";
+  label.append(
+    node(
+      "small",
+      "",
+      path ||
+        [
+          children ? children + (children === 1 ? " folder" : " folders") : "",
+          count + (count === 1 ? " file" : " files"),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+    ),
+  );
   open.title = f.name;
   open.append(icon("folder"), label);
   open.onclick = () => navigate("home", f.id);
   box.append(
     open,
+    button("Edit folder", "edit", () => ask("move", f)),
     button("Delete folder", "trash", () => ask("folder", f)),
   );
   return box;
 }
 function render() {
   if (!state) return;
-  const current = state.folders.find((item) => item.id === folder);
+  byId = new Map(state.folders.map((f) => [f.id, f]));
+  const current = byId.get(folder);
+  $("manage").hidden = state.username !== "owner";
+  $("changePassword").hidden = state.username === "owner";
+  $("identity").textContent = state.username;
+  $("crumbs").replaceChildren();
+  if (current) {
+    const parents = [
+      { name: names.home, id: null },
+      ...ancestry(current.parent),
+    ];
+    for (const parent of parents) {
+      const crumb = node("button", "", parent.name);
+      crumb.onclick = () => navigate("home", parent.id);
+      $("crumbs").append(crumb, node("span", "", "/"));
+    }
+  }
   if (!current) folder = null;
   const term = $("query").value.trim().toLowerCase();
   const matches = (f) => f.name.toLowerCase().includes(term);
   const root = view === "home" && !folder;
   $("title").textContent = current?.name || names[view];
   $("back").hidden = !folder;
-  $("newFolder").hidden = !root;
+  $("newFolder").hidden = view !== "home";
   $("upload").hidden = view !== "home";
   $("used").textContent =
     bytes(state.used) + " of " + bytes(state.capacity) + " used";
@@ -229,7 +283,12 @@ function render() {
         el.dataset.view === view ? "page" : "false",
       ),
     );
-  const folders = root ? state.folders.filter(matches) : [];
+  const folders =
+    view === "home"
+      ? state.folders.filter(
+          (f) => matches(f) && ((root && term) || f.parent === folder),
+        )
+      : [];
   $("folderArea").hidden = !folders.length;
   $("folders").replaceChildren(...folders.map(folderCard));
   const files = state.files.filter((f) => {
@@ -280,6 +339,7 @@ function ask(mode, item = {}) {
   $("action").textContent = {
     create: "New folder",
     edit: "Rename or move",
+    move: "Edit folder",
     purge: "Delete permanently?",
     folder: "Delete folder?",
   }[mode];
@@ -289,12 +349,17 @@ function ask(mode, item = {}) {
   $("nameLabel").hidden = destructive;
   $("name").disabled = destructive;
   $("name").value = item.name || "";
-  $("placeLabel").hidden = mode !== "edit";
+  $("placeLabel").hidden = !["edit", "move"].includes(mode);
   $("place").replaceChildren(
     new Option("My drive", ""),
-    ...state.folders.map((f) => new Option(f.name, f.id)),
+    ...state.folders
+      .filter(
+        (f) => mode !== "move" || !ancestry(f.id).some((x) => x.id === item.id),
+      )
+      .map((f) => new Option(locationName(f.id), f.id))
+      .sort((a, b) => a.text.localeCompare(b.text)),
   );
-  $("place").value = item.folder || "";
+  $("place").value = item.parent || item.folder || "";
   $("confirm").textContent = destructive
     ? "Delete"
     : mode === "create"
@@ -308,7 +373,15 @@ function ask(mode, item = {}) {
         "DELETE",
       );
     const name = $("name").value;
-    if (mode === "create") return change("folders", "POST", { name });
+    if (mode === "move")
+      return change("folders/" + item.id, "PUT", {
+        name,
+        parent: $("place").value || null,
+      });
+    if (mode === "create") {
+      $("query").value = "";
+      return change("folders", "POST", { name, parent: folder });
+    }
     return change("files/" + item.id, "PATCH", {
       name,
       folder: $("place").value || null,
@@ -358,7 +431,10 @@ $("login").onsubmit = async (e) => {
   e.preventDefault();
   $("loginError").textContent = "";
   try {
-    await api("login", "POST", { password: $("password").value });
+    await api("login", "POST", {
+      username: $("username").value,
+      password: $("password").value,
+    });
     $("password").value = "";
     await refresh();
   } catch (err) {
@@ -382,7 +458,79 @@ $("edit").onsubmit = (e) => {
 };
 $("cancel").onclick = () => $("modal").close();
 $("newFolder").onclick = () => ask("create");
-$("back").onclick = () => navigate("home");
+$("back").onclick = () => navigate("home", byId.get(folder)?.parent || null);
+$("changePassword").onclick = () => {
+  $("passwordError").textContent = "";
+  $("credentials").showModal();
+};
+$("cancelPassword").onclick = () => $("credentials").close();
+$("credentials").onclose = () => $("updatePassword").reset();
+$("updatePassword").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    await api("password", "POST", {
+      current: $("current").value,
+      password: $("replacement").value,
+    });
+    lock();
+    notify("Password updated. Sign in again.");
+  } catch (e) {
+    $("passwordError").textContent = e.message;
+  }
+};
+async function showMembers() {
+  const members = await api("members");
+  $("members").replaceChildren(
+    ...members.map((member) => {
+      const row = node("div", "member");
+      const access = node("button", "", member.enabled ? "Disable" : "Enable");
+      access.onclick = async () => {
+        access.disabled = true;
+        try {
+          await api("members/" + member.username, "PATCH", {
+            enabled: !member.enabled,
+          });
+          await showMembers();
+        } catch (err) {
+          $("memberError").textContent = err.message;
+          access.disabled = false;
+        }
+      };
+      row.append(node("span", "", member.username), access);
+      return row;
+    }),
+  );
+}
+$("manage").onclick = async () => {
+  $("memberError").textContent = "";
+  try {
+    await showMembers();
+    $("accounts").showModal();
+  } catch (e) {
+    notify(e.message);
+  }
+};
+$("closeAccounts").onclick = () => {
+  $("accounts").close();
+};
+$("accounts").onclose = () => $("invite").reset();
+$("invite").onsubmit = async (e) => {
+  e.preventDefault();
+  $("memberError").textContent = "";
+  $("addMember").disabled = true;
+  try {
+    await api("members", "POST", {
+      username: $("memberName").value,
+      password: $("memberPass").value,
+    });
+    $("invite").reset();
+    await showMembers();
+  } catch (e) {
+    $("memberError").textContent = e.message;
+  } finally {
+    $("addMember").disabled = false;
+  }
+};
 document
   .querySelectorAll("[data-view]")
   .forEach((el) => (el.onclick = () => navigate(el.dataset.view)));
@@ -393,7 +541,8 @@ $("picker").onchange = (e) => {
 };
 window.ondragover = (e) => {
   e.preventDefault();
-  $("drop").hidden = !state || view !== "home" || busy || $("modal").open;
+  $("drop").hidden =
+    !state || view !== "home" || busy || document.querySelector("dialog[open]");
 };
 window.ondragleave = (e) => {
   if (!e.relatedTarget) $("drop").hidden = true;
@@ -401,7 +550,8 @@ window.ondragleave = (e) => {
 window.ondrop = (e) => {
   e.preventDefault();
   $("drop").hidden = true;
-  if (!$("modal").open) upload(Array.from(e.dataTransfer.files));
+  if (!document.querySelector("dialog[open]"))
+    upload(Array.from(e.dataTransfer.files));
 };
 refresh().catch((e) => {
   lock();
