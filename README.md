@@ -2,7 +2,7 @@
 
 A self-hosted file manager with separate drives for the owner and each member. Upload from a browser, organize files in folders, and recover items from Trash. The interface uses plain HTML, CSS, and JavaScript served by FastAPI. All assets are local.
 
-**v0.2.0** · [MIT license](LICENSE) · [Automated checks](https://github.com/ohi07/VAY-Drive/actions/workflows/checks.yml)
+**v0.2.0** · [MIT license](LICENSE) · [Automated checks](https://github.com/vaytechlounge/VAY-Drive/actions/workflows/checks.yml)
 
 ## Upgrade from v0.1
 
@@ -23,7 +23,7 @@ Sign in as `owner` with your existing password. Verify a download, your folder l
 Install Git, Python 3.12, and Docker with Compose v2. On Windows, start Docker Desktop in Linux container mode and run these commands in PowerShell.
 
 ```powershell
-git clone https://github.com/ohi07/VAY-Drive.git
+git clone https://github.com/vaytechlounge/VAY-Drive.git
 cd VAY-Drive
 py -3.12 scripts/init_env.py
 docker compose up -d --build --wait
