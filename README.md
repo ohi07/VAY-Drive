@@ -35,7 +35,7 @@ On macOS or Linux, use `python3 scripts/init_env.py` and `grep '^DRIVE_PASSWORD=
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080) and sign in as `owner` with the value after `DRIVE_PASSWORD=`. Keep this terminal output and the generated `.env` private. The setup script refuses to overwrite an existing configuration.
 
 - Stop with `docker compose stop`. Resume with `docker compose start`.
-- Check [health](http://127.0.0.1:8080/health) or run `docker compose ps`. If startup fails, inspect `docker compose logs --tail=60 drive minio redis`.
+- Check [health](http://127.0.0.1:8080/health) or run `docker compose ps`. If startup fails, check which service is unhealthy and inspect `docker compose logs --tail=60 drive postgres minio redis`.
 - To confirm a complete upload and recovery cycle, run `py -3.12 scripts/smoke.py` on Windows or `python3 scripts/smoke.py` on macOS/Linux. This needs 6 MiB free and removes its own test file.
 
 ## Accounts and folders
